@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>脆皮捏捏手势测试</title>
+<style>
+/* 第 1 步：识别测试页。白底；中间是放大的手部骨架，左边是每只手的读数，右下角是小预览 */
+:root{
+  --bg:#FFFFFF; --ink:#1F2A26; --muted:#6B7A74; --line:#E2E8E5; --card:rgba(246,248,247,.94);
+  --right:#D9486F; --left:#2B8A7E; --warn:#B5651D;
+  --f:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f);overflow:hidden}
+#sk{position:fixed;inset:0;width:100%;height:100%;display:block}
+.top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+  padding:16px 20px;pointer-events:none}
+h1{margin:0;font-size:20px;font-weight:600;letter-spacing:.02em}
+.sub{margin:2px 0 0;color:var(--muted);font-size:13px}
+.btns{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+button{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:#C4CEC9}
+button:focus-visible{outline:2px solid var(--right);outline-offset:2px}
+button.primary{background:var(--ink);color:#fff;border-color:var(--ink);padding:10px 22px;font-size:15px}
+button[disabled]{opacity:.5;cursor:default}
+.cards{position:fixed;left:20px;top:104px;display:flex;flex-direction:column;gap:12px;width:250px;max-height:calc(100% - 112px);overflow:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.card h2 .dot{width:10px;height:10px;border-radius:50%;background:currentColor}
+.card h2 .state{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted)}
+.card.off .rows{opacity:.35}
+.rows{display:flex;flex-direction:column;gap:5px}
+.row{display:grid;grid-template-columns:48px 1fr 42px;align-items:center;gap:8px;font-size:13px}
+.row.big{font-weight:600}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:currentColor;border-radius:3px}
+.num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums;font-size:12px}
+.kv{display:flex;justify-content:space-between;font-size:13px;margin-top:6px}
+.kv b{font-family:var(--mono);font-weight:500;font-variant-numeric:tabular-nums}
+.pinch-on{color:var(--right);font-weight:600}
+.both{font-size:13px}
+.status{position:fixed;left:20px;top:72px;font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.7}
+.tryit{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:min(560px,calc(100% - 640px));min-width:260px;
+  font-size:13px;color:var(--muted);text-align:center;line-height:1.7}
+.tryit b{color:var(--ink);font-weight:600}
+.preview{position:fixed;right:20px;bottom:20px;width:260px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;
+  border:1px solid var(--line);background:#111}
+.preview video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.preview canvas{position:absolute;inset:0;width:100%;height:100%}
+.start{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));background:#fff;
+  border:1px solid var(--line);border-radius:16px;padding:24px 24px 20px;box-shadow:0 12px 40px rgba(31,42,38,.08)}
+.start h2{margin:0 0 8px;font-size:18px}
+.start p{margin:0 0 10px;color:var(--muted)}
+.start .acts{display:flex;gap:10px;align-items:center;margin-top:14px}
+.msg{margin-top:12px;font-size:13px;color:var(--ink);min-height:1.5em}
+.msg.err{color:var(--warn)}
+@media (max-width:900px){.tryit{display:none}.cards{width:220px}}
+</style>
+</head>
+<body>
+<canvas id="sk" aria-label="放大的手部骨架"></canvas>
+
+<header class="top">
+  <div>
+    <h1>脆皮捏捏 · 手势识别测试</h1>
+    <p class="sub">第 1 步：先看摄像头认手认得准不准，还没有捏捏</p>
+  </div>
+  <div class="btns">
+    <button id="pvBtn" type="button" aria-pressed="true">预览 开</button>
+    <button id="stopBtn" type="button" hidden>关掉摄像头</button>
+  </div>
+</header>
+
+<section class="cards" aria-label="每只手的读数">
+  <div class="card off" id="cardR" style="color:var(--right)">
+    <h2><span class="dot"></span><span style="color:var(--ink)">右手</span><span class="state">没看到</span></h2>
+    <div class="rows" style="color:var(--right)"></div>
+  </div>
+  <div class="card off" id="cardL" style="color:var(--left)">
+    <h2><span class="dot"></span><span style="color:var(--ink)">左手</span><span class="state">没看到</span></h2>
+    <div class="rows" style="color:var(--left)"></div>
+  </div>
+  <div class="card both" id="bothCard" hidden>
+    <div class="kv"><span>两只手之间</span><b id="bothDist">–</b></div>
+  </div>
+</section>
+
+<p class="tryit" id="tryit">挨个试试：<b>张开手 → 慢慢握拳</b> · <b>只弯一根手指</b> · <b>拇指和食指捏一下</b> · <b>两只手一起</b> · <b>握着拳转转手腕</b><br>看左边的数字跟不跟得上、手有没有突然丢掉或左右认反</p>
+
+<div class="status" id="status">摄像头：未打开</div>
+
+<div class="preview" id="preview" hidden>
+  <video id="vid" playsinline muted></video>
+  <canvas id="pv"></canvas>
+</div>
+
+<section class="start" id="start" aria-labelledby="startTitle">
+  <h2 id="startTitle">打开摄像头，看看认不认得你的手</h2>
+  <p>画面只在你自己的浏览器里处理，不会上传。离摄像头 40–60 厘米、光线亮一点，认得最准。</p>
+  <div class="acts"><button id="goBtn" class="primary" type="button">打开摄像头</button></div>
+  <p class="msg" id="msg" role="status"></p>
+</section>
+
+<script src="src/input/hand-pose.js"></script>
+<script src="src/input/hand-tracking.js"></script>
+<script type="module">
+
+const $=s=>document.querySelector(s);
+const sk=$('#sk'),sg=sk.getContext('2d'),pv=$('#pv'),pg=pv.getContext('2d'),video=$('#vid');
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const DPR=Math.min(window.devicePixelRatio||1,2);
+
+/* ---------- 骨架连线 ---------- */
+const {bones:BONES,tips:TIPS,fingerNames}=HandPose;
+
+/* ---------- 读数卡片 ---------- */
+function buildCard(el){
+  const rows=el.querySelector('.rows');
+  const mk=(label,big)=>{const r=document.createElement('div');r.className='row'+(big?' big':'');
+    r.innerHTML='<span></span><span class="bar"><i></i></span><span class="num">0</span>';
+    r.firstChild.textContent=label;r.firstChild.style.color='var(--ink)';rows.appendChild(r);
+    return {bar:r.querySelector('i'),num:r.querySelector('.num')};};
+  const o={el,state:el.querySelector('.state'),grip:mk('握紧',true),f:fingerNames.map(name=>mk(name))};
+  const kv=(label)=>{const d=document.createElement('div');d.className='kv';d.innerHTML='<span></span><b>–</b>';d.firstChild.textContent=label;d.style.color='var(--ink)';rows.appendChild(d);return d.querySelector('b');};
+  o.pinch=kv('拇指食指捏合');o.tilt=kv('手腕转角');o.depth=kv('离摄像头（估计）');
+  return o;
+}
+const cards={R:buildCard($('#cardR')),L:buildCard($('#cardL'))};
+
+// 每只手的状态（平滑后的读数）
+const hands={R:mk(),L:mk()};
+function mk(){return {on:false,lost:0,lm:null,curl:[0,0,0,0,0],grip:0,pinch:false,pinchR:1,tilt:0,depth:0,palm:null};}
+
+function measure(h,lm,wl){
+  const {curls,palmWidth:palmW,pinchRatio}=HandPose.measure(wl);
+  for(let k=0;k<curls.length;k++)h.curl[k]+=(curls[k]-h.curl[k])*0.5;
+  h.grip=(h.curl[1]+h.curl[2]+h.curl[3]+h.curl[4])/4;
+  // 捏合：拇指尖和食指尖的距离 / 手掌宽，带一点回差防止来回跳
+  h.pinchR=pinchRatio;
+  if(!h.pinch&&h.pinchR<0.25)h.pinch=true;else if(h.pinch&&h.pinchR>0.4)h.pinch=false;
+  // 手腕转角：画面里手腕→中指根部的方向，竖直向上为 0°（已按镜像换算）
+  const dx=-(lm[9].x-lm[0].x)*vw,dy=(lm[9].y-lm[0].y)*vh;
+  const t=Math.atan2(dx,-dy)*180/Math.PI;h.tilt+=(t-h.tilt)*0.5;
+  // 离摄像头距离：手掌真实宽度 / 画面里的宽度（假设摄像头水平视角 60°）
+  const pw=Math.hypot((lm[5].x-lm[17].x)*vw,(lm[5].y-lm[17].y)*vh);
+  const f=(vw/2)/Math.tan(30*Math.PI/180);
+  const d=pw>2?f*palmW/pw*100:0;h.depth=h.depth?h.depth+(d-h.depth)*0.3:d;
+  h.lm=lm;h.palm=palmW;
+}
+
+/* ---------- 模型和摄像头 ---------- */
+let landmarker=null,stream=null,modelSrc='',delegate='',vw=1280,vh=720;
+async function loadModel(){
+  ({landmarker, modelSrc, delegate} = await createHandTracker());
+}
+const msg=$('#msg');
+function say(t,err){msg.textContent=t;msg.classList.toggle('err',!!err);}
+$('#goBtn').addEventListener('click',start);
+async function start(){
+  const btn=$('#goBtn');btn.disabled=true;
+  say('正在打开摄像头…');
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+  }catch(e){
+    btn.disabled=false;
+    if(e&&e.name==='NotAllowedError')say('摄像头被拒绝了。点地址栏左边的图标，把摄像头改成“允许”，再点一次。',true);
+    else if(e&&e.name==='NotFoundError')say('没找到摄像头。插上摄像头后再点一次。',true);
+    else say('摄像头没打开：'+((e&&(e.message||e.name))||'未知原因')+'。如果是双击 index.html 打开的，改用“start.bat”再试。',true);
+    return;
+  }
+  video.srcObject=stream;
+  try{await video.play();}catch(e){}
+  if(!video.videoWidth)await new Promise(r=>video.addEventListener('loadedmetadata',r,{once:true}));
+  vw=video.videoWidth||1280;vh=video.videoHeight||720;
+  if(!landmarker){
+    say('正在加载手部识别模型…');
+    try{await loadModel();}
+    catch(e){
+      btn.disabled=false;stopCam();
+      say('手部识别没加载出来：'+((e&&e.message)||e)+'。程序文件来自 cdn.jsdelivr.net，网络连不上时会失败。',true);
+      return;
+    }
+  }
+  $('#start').hidden=true;$('#preview').hidden=!pvOn;$('#stopBtn').hidden=false;
+  fit();
+}
+function stopCam(){if(stream){for(const t of stream.getTracks())t.stop();stream=null;}video.srcObject=null;}
+$('#stopBtn').addEventListener('click',()=>{stopCam();$('#stopBtn').hidden=true;$('#preview').hidden=true;$('#start').hidden=false;$('#goBtn').disabled=false;say('');});
+let pvOn=true;
+$('#pvBtn').addEventListener('click',()=>{pvOn=!pvOn;$('#pvBtn').textContent=pvOn?'预览 开':'预览 关';$('#pvBtn').setAttribute('aria-pressed',String(pvOn));
+  $('#preview').hidden=!pvOn||!stream;});
+
+/* ---------- 画布 ---------- */
+let W=1,H=1;
+function fit(){
+  W=innerWidth;H=innerHeight;
+  sk.width=Math.round(W*DPR);sk.height=Math.round(H*DPR);sg.setTransform(DPR,0,0,DPR,0,0);
+  const b=$('#preview').getBoundingClientRect();
+  pv.width=Math.round((b.width||260)*DPR);pv.height=Math.round((b.height||146)*DPR);pg.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener('resize',fit);fit();
+
+// 画一只手：map 把识别出的 0–1 坐标换成画布像素（已镜像）
+function drawHand(g,h,color,map,scale){
+  const lm=h.lm,P=lm.map(map);
+  g.lineCap='round';g.lineJoin='round';
+  g.strokeStyle=color;g.globalAlpha=0.85;g.lineWidth=4*scale;
+  g.beginPath();for(const [a,b] of BONES){g.moveTo(P[a][0],P[a][1]);g.lineTo(P[b][0],P[b][1]);}g.stroke();
+  g.globalAlpha=1;g.fillStyle='#fff';g.lineWidth=2*scale;
+  for(let i=0;i<21;i++){if(TIPS.includes(i))continue;g.beginPath();g.arc(P[i][0],P[i][1],3.5*scale,0,7);g.fill();g.stroke();}
+  // 指尖：越弯越大越实
+  TIPS.forEach((ti,k)=>{
+    const c=h.curl[k];g.beginPath();g.arc(P[ti][0],P[ti][1],(6+c*7)*scale,0,7);
+    g.globalAlpha=0.25+0.75*c;g.fillStyle=color;g.fill();g.globalAlpha=1;g.stroke();
+  });
+  if(h.pinch){
+    const m=[(P[4][0]+P[8][0])/2,(P[4][1]+P[8][1])/2];
+    g.beginPath();g.arc(m[0],m[1],16*scale,0,7);g.strokeStyle=color;g.lineWidth=3*scale;g.setLineDash([5*scale,4*scale]);g.stroke();g.setLineDash([]);
+  }
+}
+function draw(){
+  sg.clearRect(0,0,W,H);
+  // 大画面：把摄像头画面按比例放进中间区域（左右镜像）
+  // 左边留出读数卡片的位置，上下留出标题和提示的位置
+  const L0=W>900?290:16,R0=16,T0=104,B0=W>900?70:16;
+  const aw=Math.max(100,W-L0-R0),ah=Math.max(100,H-T0-B0);
+  const s=Math.min(aw/vw,ah/vh),ox=L0+(aw-vw*s)/2,oy=T0+(ah-vh*s)/2;
+  sg.strokeStyle='#E2E8E5';sg.lineWidth=1;sg.setLineDash([6,6]);sg.strokeRect(ox,oy,vw*s,vh*s);sg.setLineDash([]);
+  const any=hands.R.on||hands.L.on;
+  if(stream&&!any){sg.fillStyle='#9AA8A2';sg.font='16px '+getComputedStyle(document.body).fontFamily;sg.textAlign='center';
+    sg.fillText('把手放到摄像头前面',W/2,H/2);}
+  const mapBig=p=>[ox+(1-p.x)*vw*s,oy+p.y*vh*s];
+  if(hands.R.on)drawHand(sg,hands.R,'#D9486F',mapBig,1.4);
+  if(hands.L.on)drawHand(sg,hands.L,'#2B8A7E',mapBig,1.4);
+  // 小预览：和 video 的 object-fit:cover 对齐
+  if(pvOn&&stream){
+    const bw=pv.width/DPR,bh=pv.height/DPR;pg.clearRect(0,0,bw,bh);
+    const c=Math.max(bw/vw,bh/vh),px=(bw-vw*c)/2,py=(bh-vh*c)/2;
+    const mapPv=p=>[px+(1-p.x)*vw*c,py+p.y*vh*c];
+    if(hands.R.on)drawHand(pg,hands.R,'#D9486F',mapPv,0.45);
+    if(hands.L.on)drawHand(pg,hands.L,'#2B8A7E',mapPv,0.45);
+  }
+}
+
+/* ---------- 读数显示 ---------- */
+function showCard(o,h){
+  o.el.classList.toggle('off',!h.on);
+  o.state.textContent=h.on?'识别中':'没看到';
+  const setBar=(r,v)=>{r.bar.style.width=(v*100).toFixed(0)+'%';r.num.textContent=Math.round(v*100)+'%';};
+  setBar(o.grip,h.grip);h.curl.forEach((v,k)=>setBar(o.f[k],v));
+  o.pinch.textContent=h.on?(h.pinch?'捏住了':'没有')+' · '+h.pinchR.toFixed(2):'–';
+  o.pinch.className=h.on&&h.pinch?'pinch-on':'';
+  o.tilt.textContent=h.on?Math.round(h.tilt)+'°':'–';
+  o.depth.textContent=h.on&&h.depth?Math.round(h.depth)+' 厘米':'–';
+}
+
+/* ---------- 主循环 ---------- */
+let lastVT=-1,detN=0,detT0=performance.now(),detFps=0,detMs=0,uiT=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  if(landmarker&&stream&&video.readyState>=2&&video.currentTime!==lastVT){
+    lastVT=video.currentTime;
+    const t0=performance.now();
+    let res=null;try{res=landmarker.detectForVideo(video,t0);}catch(e){res=null;}
+    detMs=detMs*0.9+(performance.now()-t0)*0.1;detN++;
+    if(now-detT0>1000){detFps=detN*1000/(now-detT0);detN=0;detT0=now;}
+    if(res)useResult(res);
+  }
+  draw();
+  if(now-uiT>80){
+    uiT=now;showCard(cards.R,hands.R);showCard(cards.L,hands.L);
+    const both=hands.R.on&&hands.L.on;$('#bothCard').hidden=!both;
+    if(both){const a=hands.R.lm[9],b=hands.L.lm[9];
+      const dpx=Math.hypot((a.x-b.x)*vw,(a.y-b.y)*vh),pwPx=Math.hypot((hands.R.lm[5].x-hands.R.lm[17].x)*vw,(hands.R.lm[5].y-hands.R.lm[17].y)*vh)||1;
+      $('#bothDist').textContent=(dpx/pwPx).toFixed(1)+' 个手掌宽';}
+    $('#status').textContent=stream
+      ?'识别 '+detFps.toFixed(0)+' 帧/秒 · 每帧 '+detMs.toFixed(1)+' 毫秒 · '+delegate+' · 模型：'+modelSrc+' · 画面 '+vw+'×'+vh
+      :'摄像头：未打开';
+  }
+}
+function useResult(res){
+      const seen={R:false,L:false},list=[];
+      const hd=res.handedness||res.handednesses||[];
+      for(let k=0;k<res.landmarks.length;k++){
+        // 我们送进去的是没镜像的原始画面，模型给的左右要反过来才是你真实的左右手
+        const lab=hd[k]&&hd[k][0]?hd[k][0].categoryName:'';
+        list.push({side:lab==='Left'?'R':(lab==='Right'?'L':''),lm:res.landmarks[k],wl:res.worldLandmarks[k]});
+      }
+      // 两只手认成同一边时，按画面左右重新分
+      if(list.length===2&&list[0].side===list[1].side){
+        const a=1-list[0].lm[0].x,b=1-list[1].lm[0].x;list[0].side=a>b?'R':'L';list[1].side=a>b?'L':'R';
+      }
+      for(const it of list){const side=it.side||(seen.R?'L':'R');if(seen[side])continue;seen[side]=true;
+        const h=hands[side];h.on=true;h.lost=0;measure(h,it.lm,it.wl);}
+      for(const side of ['R','L'])if(!seen[side]){const h=hands[side];h.lost++;if(h.lost>4)h.on=false;}
+}
+requestAnimationFrame(loop);
+// 测试用：不开摄像头也能塞一帧识别结果进来，检查读数和画骨架
+window.__gesture={hands,load:loadModel,feed:useResult,state:()=>({landmarker:!!landmarker,modelSrc,delegate})};
+</script>
+</body>
+</html>

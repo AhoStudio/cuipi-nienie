@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>红苹果切片 · 模型预览</title>
+<style>
+:root{font:14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;color:#372c27;background:#c9bbad}
+*{box-sizing:border-box}body{margin:0}canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+header{top:0;padding:clamp(16px,3vw,38px)}h1{margin:0;font-size:clamp(19px,2.1vw,30px);font-weight:600;letter-spacing:.04em}
+.states{pointer-events:auto;display:flex;border-radius:30px;padding:3px;background:#f8f2e9de;border:1px solid #fbf6f1a8}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:transparent;border-radius:24px;padding:8px 16px}
+.states [aria-pressed=true]{color:#fff7ef;background:#813a3e}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid #893b40;outline-offset:2px}
+footer{bottom:0;padding:14px clamp(18px,3vw,38px) max(16px,env(safe-area-inset-bottom));font-size:13px}
+footer button,footer select{pointer-events:auto;background:#f8f2e9d9;padding:6px 13px}footer p{margin:0}
+footer select{font:inherit;color:inherit;border:0;border-radius:18px;cursor:pointer}
+#error{position:fixed;inset:40% 10% auto;text-align:center;font-size:16px}
+</style>
+</head>
+<body>
+<canvas aria-label="红苹果切片三维模型，可以拖动或使用方向键旋转" tabindex="0"></canvas>
+<header><h1>红苹果切片</h1><div class="states" role="group" aria-label="模型状态">
+<button id="whole" aria-pressed="true">完整</button><button id="cracked" aria-pressed="false">捏裂</button><button id="drawn" aria-pressed="false">拉开</button>
+</div></header>
+<footer><p id="hint">拖动旋转 · 滚轮缩放</p><div>
+<select id="count" aria-label="叠放片数"><option value="1">1 片</option><option value="2">2 片</option><option value="3">3 片</option><option value="4">4 片</option><option value="5">5 片</option></select>
+<button id="front">回到正面</button></div></footer>
+<p id="error" hidden></p>
+<script src="../../framing.js"></script>
+<script src="../../physics/clay-pressure.js"></script>
+<script src="clay-grain.js"></script>
+<script src="model.js"></script>
+<script src="pull.js"></script>
+<script src="stack.js"></script>
+<script type="module">
+import * as THREE from '../../../vendor/three-r160/three.module.js';
+const canvas=document.querySelector('canvas');
+const error=document.querySelector('#error');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true});}
+catch(e){error.textContent='请在支持 WebGL 的浏览器中打开模型。';error.hidden=false;throw e;}
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const events={cracks:0,crush:0,land:0,squish:0};
+const studio=new AppleStack(THREE,null,events);
+const camera=new THREE.PerspectiveCamera(29,1,.04,90);
+const states=Array.from(document.querySelectorAll('.states button'));
+const count=document.querySelector('#count');
+let currentState;
+const frontTilt=27*Math.PI/180;
+let azimuth=0,tilt=frontTilt,zoom=1;
+function draw(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  const frame=Math.max(2.75,2.75/camera.aspect), distance=frame/(2*Math.tan(camera.fov*Math.PI/360)*zoom);
+  const centerZ=.14+(studio.layers.length-1)*studio.kit.thickness/2;
+  camera.position.set(distance*Math.sin(azimuth)*Math.sin(tilt),-distance*Math.cos(azimuth)*Math.sin(tilt),
+    centerZ+distance*Math.cos(tilt));
+  camera.up.set(0,0,1);camera.lookAt(0,0,centerZ);
+  renderer.render(studio.scene,camera);
+}
+function show(state){
+  if(state===currentState&&studio.layers.length===Number(count.value))return;
+  currentState=state;
+  studio.clear();studio.setCount(Number(count.value),false);
+  if(state==='cracked'){
+    const layer=studio.layers.at(-1),size=studio.kit.scale;
+    const thumbs=[{tableBody:layer,sqx:-.34*size.x,sqy:-.22*size.y,p:0},
+      {tableBody:layer,sqx:.32*size.x,sqy:-.16*size.y,p:0}];
+    for(let i=0;i<26;i++){
+      for(const thumb of thumbs)thumb.p=Math.min(1,(i+1)/15);
+      studio.advance(.075,thumbs);
+    }
+    studio.advance(.075,[]);
+  }else if(state==='drawn'){
+    studio.trackStretch('touch',{x:-.62,y:-.25},{x:.62,y:-.25});
+    studio.trackStretch('touch',{x:-.95,y:-.28},{x:.95,y:-.22});
+    for(let i=0;i<8;i++)studio.advance(.075,[]);
+    studio.endStretch('touch');
+  }
+  for(const button of states)button.setAttribute('aria-pressed',String(button.id===state));
+  draw();
+}
+for(const button of states)button.onclick=()=>show(button.id);
+count.onchange=()=>show(currentState);
+function front(){azimuth=0;tilt=frontTilt;zoom=1;draw();}
+document.querySelector('#front').onclick=front;
+function magnify(factor){zoom=THREE.MathUtils.clamp(zoom*factor,.6,2.2);}
+canvas.addEventListener('wheel',e=>{e.preventDefault();magnify(Math.exp(-.0015*e.deltaY));draw();},{passive:false});
+const pointers=new Map();
+const span=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y);};
+canvas.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+});
+canvas.addEventListener('pointermove',e=>{
+  const last=pointers.get(e.pointerId);if(!last)return;
+  const pinching=pointers.size===2,oldSpan=pinching?span():0, dx=e.clientX-last.x,dy=e.clientY-last.y;
+  last.x=e.clientX;last.y=e.clientY;
+  if(pinching){if(oldSpan>1)magnify(span()/oldSpan);}
+  else{azimuth-=dx*.009;tilt=THREE.MathUtils.clamp(tilt-dy*.008,.035,Math.PI-.035);}
+  draw();
+});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>pointers.delete(e.pointerId));
+canvas.addEventListener('keydown',e=>{
+  if(e.key==='Home'){e.preventDefault();front();return;}
+  if(e.key==='ArrowLeft')azimuth-=.12;
+  else if(e.key==='ArrowRight')azimuth+=.12;
+  else if(e.key==='ArrowUp')tilt=Math.max(.035,tilt-.10);
+  else if(e.key==='ArrowDown')tilt=Math.min(Math.PI-.035,tilt+.10);
+  else if(e.key==='+')magnify(1.12);
+  else if(e.key==='-')magnify(1/1.12);
+  else return;
+  e.preventDefault();draw();
+});
+if(matchMedia('(pointer:coarse)').matches)document.querySelector('#hint').textContent='拖动旋转 · 双指缩放';
+function resize(){renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);draw();}
+renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
+show('whole');addEventListener('resize',resize);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "cuipi-nienie",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Squeeze crispy-shelled squishy toys in the browser with mouse, touch or hand gestures.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

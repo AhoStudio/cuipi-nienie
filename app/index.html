@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>脆皮捏捏手势版</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app">
+  <canvas id="gl" tabindex="0" aria-label="脆皮捏捏。用摄像头认手来捏，也可以用鼠标按住它。"></canvas>
+  <canvas id="ov" aria-hidden="true"></canvas>
+  <div class="rings" id="rings" aria-hidden="true"></div>
+  <header class="top">
+    <div class="brand">
+      <h1>脆皮捏捏</h1>
+      <p id="toyName">袋装小番茄</p>
+      <div class="preview" id="preview" hidden><video id="vid" playsinline muted></video><canvas id="pv"></canvas></div>
+    </div>
+    <div class="btns">
+      <button id="recBtn" type="button" hidden>录一段</button>
+      <button id="camBtn" type="button">打开摄像头</button>
+      <button id="skelBtn" type="button" aria-pressed="true">骨架 开</button>
+      <button id="soundBtn" type="button" aria-pressed="true">声音 开</button>
+      <button id="hapBtn" type="button" aria-pressed="true" hidden>震动 开</button>
+      <select id="toySel" aria-label="选一种捏捏"></select>
+      <button id="resetBtn" type="button">换一颗</button>
+    </div>
+  </header>
+  <footer class="bottom">
+    <p id="stretchHint" hidden>双指从底片两侧向外拉，整叠苹果会一起拉长。鼠标按住 Shift 拖一侧，摄像头用双手握住再拉。</p>
+    <div class="slice-control" id="sliceControl" role="group" aria-labelledby="sliceLabel" hidden>
+      <span id="sliceLabel">叠放片数</span>
+      <div class="slice-counts">
+        <label><input type="radio" name="slices" value="1" checked><span>1片</span></label>
+        <label><input type="radio" name="slices" value="2"><span>2片</span></label>
+        <label><input type="radio" name="slices" value="3"><span>3片</span></label>
+        <label><input type="radio" name="slices" value="4"><span>4片</span></label>
+        <label><input type="radio" name="slices" value="5"><span>5片</span></label>
+      </div>
+    </div>
+    <button class="roll" id="rollBtn" type="button" hidden>揉圆</button>
+  </footer>
+  <section class="start" id="start" aria-labelledby="startTitle">
+    <h2 id="startTitle">伸出手，握住它</h2>
+    <p>打开摄像头后，先握拳再张开（或者按空格键）拿起捏捏。把拇指移到想按的位置，慢慢握紧就能捏下去。</p>
+    <p id="startP2">隔着袋子按住小番茄，先把它压扁，再用力就会爆汁。摄像头画面只在你的浏览器里处理。</p>
+    <div class="acts"><button id="goBtn" class="primary" type="button">打开摄像头</button><button id="mouseBtn" type="button">先用鼠标试试</button></div>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+  <p class="fail" id="fail" hidden>3D 场景未能启动。请完整解压项目，用启动脚本打开，并确认浏览器已启用图形加速。</p>
+</div>
+<label id="hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+
+<script>
+// The launchers serve the bundled renderer. A double-clicked file uses the original CDN module URLs.
+const filePage = location.protocol === 'file:';
+const rendererMap = document.createElement('script');
+rendererMap.type = 'importmap';
+rendererMap.textContent = JSON.stringify({imports: {
+  three: filePage ? 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js' : './vendor/three-r160/three.module.js',
+  'three/addons/': 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/',
+  'three/addons/environments/RoomEnvironment.js': filePage
+    ? 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js' : './vendor/three-r160/RoomEnvironment.js'
+}});
+document.head.appendChild(rendererMap);
+</script>
+<script>
+setTimeout(function(){if(!window.__cuipiReady){var f=document.getElementById('fail');if(f)f.hidden=false;}},12000);
+</script>
+<script src="src/framing.js"></script>
+<script src="src/feedback.js"></script>
+
+<script src="src/input/hand-pose.js"></script>
+<script src="src/input/hand-tracking.js"></script>
+<script src="src/input/pointer.js"></script>
+<script src="src/input/gestures.js"></script>
+
+<script src="src/physics/clay-pressure.js"></script>
+<script src="src/physics/clay-solver.js"></script>
+<script src="src/physics/clay-surface.js"></script>
+<script src="src/physics/soft-materials.js"></script>
+<script src="src/physics/wax-shell.js"></script>
+<script src="src/physics/soft-body.js"></script>
+
+<script src="src/toys/tomato.js"></script>
+<script src="src/toys/chocolate/mold.js"></script>
+<script src="src/toys/chocolate/topping.js"></script>
+<script src="src/toys/apple/clay-grain.js"></script>
+<script src="src/toys/apple/model.js"></script>
+<script src="src/toys/apple/pull.js"></script>
+<script src="src/toys/apple/stack.js"></script>
+<script src="src/toys/egg.js"></script>
+<script src="src/toys/seal.js"></script>
+<script src="src/toys/osmanthus/audio.js"></script>
+<script src="src/toys/osmanthus/table.js"></script>
+<script src="src/toys/catalog.js"></script>
+
+<script src="src/main.js"></script>
+
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+startSqueezeGame(THREE, RoomEnvironment);
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# Local history and editor settings
+/版本备份/
+/.claude/
+/.codex/
+/.vscode/
+/.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local HTTPS certificates, signing keys and environment settings
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.cer
+.env
+.env.*
+
+# Build tools, gesture recordings and release archives
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+cuipi-record-*.json
+/dist/
