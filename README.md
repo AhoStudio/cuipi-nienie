@@ -145,7 +145,7 @@ python3 assets/osmanthus/modeling/build.py
 
 ## 许可证
 
-本项目以 [MIT 许可证](LICENSE) 发布：可以自由使用、修改和分发，只需保留版权声明。`app/vendor/` 里的第三方组件沿用各自的许可证，见下文。
+**本项目禁止商用。** 代码和素材以 [PolyForm Noncommercial 1.0.0 许可证](LICENSE) 发布：可以出于非商业目的使用、修改和分发，分发时需附上许可证和版权声明。商业使用须事先取得 AhoStudio 的书面授权。第三方组件（包括 `app/vendor/` 里的文件和预览页内嵌的 Three.js）沿用各自的许可证，见下文。
 
 ## 第三方组件
 

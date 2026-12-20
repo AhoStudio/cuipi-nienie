@@ -145,7 +145,7 @@ python3 assets/osmanthus/modeling/build.py
 
 ## License
 
-Released under the [MIT License](LICENSE). Third-party components in `app/vendor/` keep their own licenses, listed below.
+**No commercial use.** The code and assets are released under the [PolyForm Noncommercial License 1.0.0](LICENSE): you may use, modify and share them for noncommercial purposes, as long as you include the license and copyright notice. Commercial use requires prior written permission from AhoStudio. Third-party components (including the files in `app/vendor/` and the Three.js code embedded in the preview pages) keep their own licenses, listed below.
 
 ## Third-party components
 
